@@ -31,7 +31,7 @@ class TesseractEngine:
         Page segmentation mode (default 7 = single line).
     """
 
-    def __init__(self, lang: str = "eng", psm: int = 6) -> None:
+    def __init__(self, lang: str = "eng", psm: int = 11) -> None:
         self._lang = lang
         self._config = f"--psm {psm}"
 
