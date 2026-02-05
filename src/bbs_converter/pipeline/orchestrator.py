@@ -114,26 +114,57 @@ class PipelineOrchestrator:
 
     def _process_loop(self) -> None:
         """Main processing loop: grab frame → OCR → parse → convert."""
+        import time
+
+        frames = 0
+        ocr_ok = 0
+        parse_ok = 0
+        last_summary = time.monotonic()
+
         while not self._stop_event.is_set():
             frame = self._frame_buffer.get(timeout=0.1)
             if frame is None:
                 continue
 
+            frames += 1
+
             # OCR
             ocr_result = self._ocr.process(frame)
             if ocr_result is None:
+                _log.info("Frame #%d: OCR returned no result (low confidence)", frames)
                 continue
+
+            ocr_ok += 1
+            _log.info(
+                "Frame #%d: OCR confidence=%.1f text=%r",
+                frames, ocr_result.confidence, ocr_result.text[:80],
+            )
 
             # Parse
             try:
                 table_state = assemble_table_state(ocr_result.text)
                 table_state = sanitize(table_state)
-            except ParserError:
-                _log.debug("Parse failed for: %s", ocr_result.text[:80])
+            except ParserError as exc:
+                _log.info("Frame #%d: Parse failed: %s", frames, exc)
                 continue
+
+            parse_ok += 1
 
             # Convert
             bb_state = convert_table(table_state)
+            _log.info(
+                "Frame #%d: BBState pot=%.1fbb stacks=%s",
+                frames, bb_state.pot_bb, bb_state.stacks_bb,
+            )
 
             with self._state_lock:
                 self._latest_state = bb_state
+
+            # Periodic summary
+            now = time.monotonic()
+            if now - last_summary >= 30.0:
+                _log.info(
+                    "Pipeline stats: frames=%d ocr_ok=%d parse_ok=%d",
+                    frames, ocr_ok, parse_ok,
+                )
+                last_summary = now
