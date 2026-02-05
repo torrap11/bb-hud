@@ -68,9 +68,9 @@ class OverlayWindow:
         return self._canvas
 
     def clear(self) -> None:
-        """Reset the canvas to fully transparent."""
+        """Reset the canvas to a dark semi-transparent background."""
         if self._canvas is not None:
-            self._canvas[:] = 0
+            self._canvas[:] = (30, 30, 30, 120)
 
     def show(self) -> None:
         """Display the current canvas contents."""
