@@ -6,6 +6,8 @@ import threading
 import time
 from collections.abc import Callable
 
+import cv2
+
 from bbs_converter.models import BBState, CaptureRegion
 from bbs_converter.overlay.colorizer import colorize_stacks
 from bbs_converter.overlay.positioning import compute_positions
@@ -78,11 +80,28 @@ class OverlayLoop:
     def running(self) -> bool:
         return self._thread is not None and self._thread.is_alive()
 
+    def _render_waiting(self, canvas: object) -> None:
+        """Draw a 'Waiting for data...' status bar on the canvas."""
+        h, w = canvas.shape[:2]
+        # Dark bar at top
+        cv2.rectangle(canvas, (0, 0), (w, 30), (30, 30, 30, 200), -1)
+        cv2.putText(
+            canvas, "Waiting for data...", (10, 22),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255, 255), 1,
+        )
+
+    def _render_active_border(self, canvas: object) -> None:
+        """Draw a thin green border to indicate active data."""
+        h, w = canvas.shape[:2]
+        cv2.rectangle(canvas, (0, 0), (w - 1, h - 1), (0, 255, 0, 255), 1)
+
     def _run(self) -> None:
         """Main loop: fetch state → clear → render → show → sleep."""
         with OverlayWindow(self._region) as window:
             while not self._stop_event.is_set():
                 state = self._get_state()
+                window.clear()
+
                 if state is not None:
                     # Update player name list if changed
                     new_names = sorted(state.stacks_bb.keys())
@@ -92,7 +111,6 @@ class OverlayLoop:
                     positions = compute_positions(self._region, self._player_names)
                     colors = colorize_stacks(state.stacks_bb)
 
-                    window.clear()
                     # Render each player with their stack-depth color
                     for name in self._player_names:
                         if name in positions:
@@ -112,6 +130,9 @@ class OverlayLoop:
                         pot_state = BBState(pot_bb=state.pot_bb, stacks_bb={})
                         render_bb_values(window.canvas, pot_state, {})
 
-                    window.show()
+                    self._render_active_border(window.canvas)
+                else:
+                    self._render_waiting(window.canvas)
 
+                window.show()
                 time.sleep(self._refresh_interval)
