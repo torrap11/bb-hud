@@ -97,8 +97,23 @@ class OverlayLoop:
 
     def _run(self) -> None:
         """Main loop: fetch state → clear → render → show → sleep."""
+        import time as _time
+
+        render_count = 0
+        last_heartbeat = _time.monotonic()
+
         with OverlayWindow(self._region) as window:
+            _log.info(
+                "Overlay window open: pos=(%d,%d) size=%dx%d",
+                self._region.x, self._region.y,
+                self._region.width, self._region.height,
+            )
             while not self._stop_event.is_set():
+                render_count += 1
+                now = _time.monotonic()
+                if now - last_heartbeat >= 5.0:
+                    _log.info("Overlay heartbeat: %d frames rendered", render_count)
+                    last_heartbeat = now
                 state = self._get_state()
                 window.clear()
 
