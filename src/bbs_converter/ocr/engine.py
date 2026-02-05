@@ -31,7 +31,7 @@ class TesseractEngine:
         Page segmentation mode (default 7 = single line).
     """
 
-    def __init__(self, lang: str = "eng", psm: int = 7) -> None:
+    def __init__(self, lang: str = "eng", psm: int = 6) -> None:
         self._lang = lang
         self._config = f"--psm {psm}"
 
@@ -46,12 +46,14 @@ class TesseractEngine:
         Returns
         -------
         OCRResult
-            Extracted text and average confidence score.
+            Extracted text and average confidence score.  Returns an
+            empty result (confidence 0) if Tesseract crashes rather
+            than killing the pipeline.
 
         Raises
         ------
         OCRError
-            If Tesseract fails.
+            If pytesseract is not installed.
         """
         try:
             import pytesseract
@@ -66,7 +68,8 @@ class TesseractEngine:
                 output_type=pytesseract.Output.DICT,
             )
         except Exception as exc:
-            raise OCRError(f"Tesseract extraction failed: {exc}") from exc
+            _log.warning("Tesseract failed (skipping frame): %s", exc)
+            return OCRResult(text="", confidence=0.0)
 
         texts: list[str] = []
         confidences: list[float] = []
